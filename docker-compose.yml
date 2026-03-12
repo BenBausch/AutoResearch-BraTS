@@ -1,0 +1,104 @@
+# Compose file for autoresearch-brats
+# Compatible with both Docker Compose and Podman Compose
+# Allows easy GPU selection on multi-GPU clusters
+#
+# Usage with Docker:
+#   GPU_ID=0 docker compose up        # Use GPU 0
+#   GPU_ID=2 docker compose up        # Use GPU 2
+#   docker compose up                 # Default: GPU 0
+#
+# Usage with Podman:
+#   GPU_ID=0 podman-compose up        # Use GPU 0
+#   GPU_ID=2 podman-compose up        # Use GPU 2
+#   podman-compose up                 # Default: GPU 0
+#
+# Note: For Podman GPU support, ensure nvidia-container-toolkit is installed
+# and CDI (Container Device Interface) is configured.
+
+services:
+  train:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    
+    # GPU configuration for Docker Compose
+    # Note: podman-compose may ignore deploy section; use NVIDIA_VISIBLE_DEVICES instead
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              # Use GPU_ID env var, default to GPU 0
+              device_ids: ["${GPU_ID:-0}"]
+              capabilities: [gpu]
+    
+    # Podman CDI device specification (ignored by Docker)
+    # Uncomment if using Podman with CDI:
+    # devices:
+    #   - nvidia.com/gpu=${GPU_ID:-0}
+    
+    # Mount data directories as volumes for persistence
+    volumes:
+      # Preprocessed data (read-only after prepare.py runs)
+      - ./data:/app/data:ro
+      - ./processed:/app/processed:ro
+      # Splits file
+      - ./splits.json:/app/splits.json:ro
+      # Output directory for logs/results (read-write)
+      - ./output:/app/output:rw
+    
+    # Environment variables
+    environment:
+      # Force PyTorch to only see the selected GPU (it will appear as cuda:0)
+      - CUDA_VISIBLE_DEVICES=0
+      # Tell NVIDIA runtime which GPU to expose (works with both Docker and Podman)
+      - NVIDIA_VISIBLE_DEVICES=${GPU_ID:-0}
+      # Optimize memory allocation for A100
+      - PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+      # Enable TF32 for A100
+      - NVIDIA_TF32_OVERRIDE=1
+    
+    # Shared memory size (important for DataLoader workers)
+    shm_size: '16gb'
+    
+    # Security options for Podman (may be needed for GPU access)
+    security_opt:
+      - label=disable
+    
+    # Default command
+    command: ["uv", "run", "train.py"]
+
+  # Optional: Service for data preparation
+  prepare:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["${GPU_ID:-0}"]
+              capabilities: [gpu]
+    
+    volumes:
+      # Data directories (read-write for preparation)
+      - ./data:/app/data:rw
+      - ./processed:/app/processed:rw
+      - ./splits.json:/app/splits.json:rw
+      # Kaggle credentials (mount as read-only)
+      - ${KAGGLE_CONFIG_DIR:-~/.kaggle}:/root/.kaggle:ro
+    
+    environment:
+      - CUDA_VISIBLE_DEVICES=0
+      - NVIDIA_VISIBLE_DEVICES=${GPU_ID:-0}
+    
+    shm_size: '8gb'
+    
+    security_opt:
+      - label=disable
+    
+    command: ["uv", "run", "prepare.py"]
+    profiles:
+      - prepare  # Only run with: docker compose --profile prepare up prepare
