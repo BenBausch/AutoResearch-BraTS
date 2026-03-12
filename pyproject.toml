@@ -1,0 +1,50 @@
+[project]
+name = "autoresearch-brats"
+version = "0.1.0"
+description = "Autonomous AI research for brain tumor segmentation (BraTS 2021)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [
+    {name = "AutoResearch-BraTS Contributors"}
+]
+keywords = ["deep-learning", "medical-imaging", "segmentation", "brats", "brain-tumor"]
+
+dependencies = [
+    # Core ML
+    "torch>=2.0",
+    "numpy>=1.24",
+    
+    # Medical imaging
+    "nibabel>=5.0",
+    "scipy>=1.10",
+    "scikit-image>=0.21",
+    
+    # Data loading
+    "kaggle>=1.5",
+    "requests>=2.28",
+    "tqdm>=4.65",
+    
+    # Utilities
+    "einops>=0.6",
+]
+
+[project.optional-dependencies]
+dev = [
+    "ipython",
+    "matplotlib",
+    "jupyter",
+]
+
+[project.urls]
+Homepage = "https://github.com/your-username/autoresearch-brats"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["."]
+
+[tool.uv]
+dev-dependencies = []
